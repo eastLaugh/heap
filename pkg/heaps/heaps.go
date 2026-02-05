@@ -4,20 +4,14 @@ import (
 	"cmp"
 )
 
-func Heapify[E cmp.Ordered](arr []E) {
-	for i := len(arr)/2 - 1; i >= 0; i-- {
-		sink(arr, i)
-	}
-}
-
-func sink[E cmp.Ordered](arr []E, i int) {
+func sinkFunc[E any](arr []E, i int, less func(a, b E) bool) {
 	for {
 		min_pos := i
-		if j := i*2 + 1; j < len(arr) && arr[j] < arr[min_pos] {
+		if j := i*2 + 1; j < len(arr) && less(arr[j], arr[min_pos]) {
 			min_pos = j
 		}
 
-		if j2 := i*2 + 2; j2 < len(arr) && arr[j2] < arr[min_pos] {
+		if j2 := i*2 + 2; j2 < len(arr) && less(arr[j2], arr[min_pos]) {
 			min_pos = j2
 		}
 
@@ -31,10 +25,10 @@ func sink[E cmp.Ordered](arr []E, i int) {
 	}
 }
 
-func swim[E cmp.Ordered](arr []E, i int) {
+func swimFunc[E any](arr []E, i int, less func(a, b E) bool) {
 	for {
 		fa := (i - 1) / 2
-		if i == fa || arr[fa] <= arr[i] {
+		if i == fa || !less(arr[i], arr[fa]) {
 			break
 		}
 
@@ -43,31 +37,53 @@ func swim[E cmp.Ordered](arr []E, i int) {
 	}
 }
 
+func HeapifyFunc[E any](arr []E, less func(a, b E) bool) {
+	for i := len(arr)/2 - 1; i >= 0; i-- {
+		sinkFunc(arr, i, less)
+	}
+}
+
+func Heapify[E cmp.Ordered](arr []E) {
+	HeapifyFunc(arr, cmp.Less[E])
+}
+
 // This function consumes Slice arr, use like this:
 //
 //	arr = heaps.Push(arr, x)
-func Push[E cmp.Ordered](arr []E, x E) (ret []E) {
+func PushFunc[E any](arr []E, x E, less func(a, b E) bool) (ret []E) {
 	ret = append(arr, x)
-	swim(ret, len(ret)-1)
+	swimFunc(ret, len(ret)-1, less)
 	return
+}
+
+func Push[E cmp.Ordered](arr []E, x E) (ret []E) {
+	return PushFunc(arr, x, cmp.Less[E])
 }
 
 // This function consumes Slice arr, use like this:
 //
 //	arr = heaps.Pop(arr)
-func Pop[E cmp.Ordered](arr []E) (ret []E) {
+func PopFunc[E any](arr []E, less func(a, b E) bool) (ret []E) {
 	end := len(arr) - 1
 	arr[0] = arr[end]
 	ret = arr[:end]
-	sink(ret, 0)
+	sinkFunc(ret, 0, less)
 	return
 }
 
-func Fix[E cmp.Ordered](arr []E, i int) {
+func Pop[E cmp.Ordered](arr []E) (ret []E) {
+	return PopFunc(arr, cmp.Less[E])
+}
+
+func FixFunc[E any](arr []E, i int, less func(a, b E) bool) {
 	old := arr[i]
-	sink(arr, i)
-	if arr[i] == old {
+	sinkFunc(arr, i, less)
+	if !less(arr[i], old) && !less(old, arr[i]) {
 		// sink and swim are idempotent, so we can call them in any order
-		swim(arr, i)
+		swimFunc(arr, i, less)
 	}
+}
+
+func Fix[E cmp.Ordered](arr []E, i int) {
+	FixFunc(arr, i, cmp.Less[E])
 }
